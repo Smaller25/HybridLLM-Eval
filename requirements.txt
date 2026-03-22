@@ -1,0 +1,35 @@
+# ============================================================
+# HybridLLM-Eval Requirements
+#
+# IMPORTANT: Install via setup_environment.sh for correct order!
+# Direct pip install from this file may fail due to dependency conflicts.
+# ============================================================
+
+# Core Dependencies
+# (These have specific installation order requirements)
+transformers>=4.45.0
+accelerate>=0.34.0
+datasets>=2.14.0
+einops>=0.8.0
+numpy>=1.24.0
+psutil>=5.9.0
+tqdm>=4.66.0
+
+# Evaluation
+lm-eval>=0.4.0
+
+# Utilities
+platformdirs>=3.0.0
+
+# Development (optional)
+jupyter>=1.0.0
+ipython>=8.12.0
+matplotlib>=3.7.0
+pandas>=2.0.0
+
+# Note: The following are installed via setup_environment.sh with special flags:
+# - torch (PyTorch Nightly CUDA 12.4)
+# - torchvision, torchaudio (--no-deps)
+# - triton==3.2.0
+# - flash-linear-attention (--no-build-isolation --no-deps)
+# - flash-attn (--no-build-isolation, optional)
