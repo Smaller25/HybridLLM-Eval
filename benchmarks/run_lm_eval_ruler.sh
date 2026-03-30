@@ -16,6 +16,7 @@ set -e
 CUSTOM_MODELS=""
 CUSTOM_CTX_LENGTHS=""
 SKIP_CONFIRM=false
+OUTPUT_DIR="results/lm_eval"
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -30,13 +31,18 @@ while [[ $# -gt 0 ]]; do
             CUSTOM_CTX_LENGTHS="$1"
             shift
             ;;
+        --output-dir)
+            shift
+            OUTPUT_DIR="$1"
+            shift
+            ;;
         --yes|-y)
             SKIP_CONFIRM=true
             shift
             ;;
         *)
             echo "Unknown option: $1"
-            echo "Usage: $0 [--models MODEL1 MODEL2 ...] [--context-lengths 4k,8k,...] [--yes]"
+            echo "Usage: $0 [--models MODEL1 MODEL2 ...] [--context-lengths 4k,8k,...] [--output-dir DIR] [--yes]"
             exit 1
             ;;
     esac
@@ -66,7 +72,7 @@ if [ "$SKIP_CONFIRM" = false ]; then
 fi
 
 # Results directory
-mkdir -p results/lm_eval
+mkdir -p "$OUTPUT_DIR"
 
 # Models to evaluate
 if [ -n "$CUSTOM_MODELS" ]; then
@@ -91,11 +97,17 @@ if [ -n "$CUSTOM_MODELS" ]; then
             olmo-hybrid-7b)
                 MODELS+=("allenai/Olmo-Hybrid-7B:olmo-hybrid-7b:true:8k")
                 ;;
+            olmo-hybrid-instruct-sft-7b)
+                MODELS+=("allenai/Olmo-Hybrid-Instruct-SFT-7B:olmo-hybrid-instruct-sft-7b:true:32k")
+                ;;
             olmo-3-7b)
                 MODELS+=("allenai/Olmo-3-1025-7B:olmo-3-7b:false:8k")
                 ;;
             olmo-3-7b-instruct)
-                MODELS+=("allenai/Olmo-3-1025-7B-Instruct:olmo-3-7b-instruct:false:8k")
+                MODELS+=("allenai/Olmo-3-7B-Instruct:olmo-3-7b-instruct:true:8k")
+                ;;
+            olmo-3-7b-instruct-sft)
+                MODELS+=("allenai/Olmo-3-7B-Instruct-SFT:olmo-3-7b-instruct-sft:true:8k")
                 ;;
             *)
                 echo "Unknown model: $model"
@@ -146,9 +158,10 @@ for model_info in "${MODELS[@]}"; do
     # Run RULER evaluation
     lm_eval --model hf \
         --model_args "$MODEL_ARGS" \
+
         --tasks ruler \
         --batch_size 1 \
-        --output_path "results/lm_eval/${name}_ruler.json" \
+        --output_path "${OUTPUT_DIR}/${name}_ruler.json" \
         --log_samples
 
     if [ $? -eq 0 ]; then
@@ -168,7 +181,7 @@ echo ""
 echo "==========================================="
 echo "  RULER Evaluation Complete!"
 echo "==========================================="
-echo "Results: results/lm_eval/*_ruler.json"
+echo "Results: ${OUTPUT_DIR}/*_ruler.json"
 echo ""
 
 # Summary
@@ -177,9 +190,25 @@ import json
 from pathlib import Path
 
 results_dir = Path("results/lm_eval")
-ruler_files = list(results_dir.glob("*_ruler.json"))
 
-if not ruler_files:
+# lm_eval v0.4+ writes to directory structure:
+#   results/lm_eval/{name}_ruler.json/{model_hash}/results_{timestamp}.json
+ruler_entries = []
+for model_dir in sorted(results_dir.iterdir()):
+    if model_dir.is_dir() and model_dir.name.endswith("_ruler.json"):
+        candidates = list(model_dir.glob("*/results_*.json"))
+        if candidates:
+            newest = max(candidates, key=lambda p: p.stat().st_mtime)
+            ruler_entries.append((model_dir.name.removesuffix("_ruler.json"), newest))
+
+# Fallback: flat files from older lm_eval versions
+for f in results_dir.glob("*_ruler.json"):
+    if f.is_file():
+        name = f.stem.replace("_ruler", "")
+        if name not in [e[0] for e in ruler_entries]:
+            ruler_entries.append((name, f))
+
+if not ruler_entries:
     print("No RULER results found")
     exit(0)
 
@@ -187,9 +216,7 @@ print("\n" + "="*60)
 print("  RULER Summary (Long-Context Retrieval)")
 print("="*60)
 
-for result_file in ruler_files:
-    model_name = result_file.stem.replace("_ruler", "")
-
+for model_name, result_file in ruler_entries:
     with open(result_file) as f:
         data = json.load(f)
 

@@ -91,6 +91,7 @@ def batch_generate(
             return_tensors="pt",
             padding=True,
             truncation=True,
+            max_length=tokenizer.model_max_length,
         ).to(device)
 
         with torch.no_grad():

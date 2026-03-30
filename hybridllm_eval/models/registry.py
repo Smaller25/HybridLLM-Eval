@@ -110,7 +110,7 @@ MODEL_REGISTRY = {
         "notes": "Controlled TF baseline, same data as OLMo Hybrid",
     },
     "olmo-3-7b-instruct": {
-        "hf_id": "allenai/Olmo-3-1025-7B-Instruct",
+        "hf_id": "allenai/Olmo-3-7B-Instruct",
         "trust_remote_code": False,
         "dtype": torch.bfloat16,
         "arch_type": "transformer",
