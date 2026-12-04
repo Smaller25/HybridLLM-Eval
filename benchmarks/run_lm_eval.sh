@@ -225,18 +225,23 @@ for result_file in result_files:
         data = json.load(f)
     all_results[model_name] = data.get("results", {})
 
+def main_metric(metrics):
+    # lm-eval >= 0.4 keys metrics as "<metric>,<filter>", e.g. "acc,none"
+    for name in ("acc", "acc_norm", "exact_match"):
+        for key, value in metrics.items():
+            if key.split(",")[0] == name and isinstance(value, (int, float)):
+                return value
+    return None
+
 # Print per-model summary
 for model_name, results in sorted(all_results.items()):
     print(f"\n{model_name.upper()}:")
     for task, metrics in sorted(results.items()):
         if isinstance(metrics, dict):
             # Get main metric
-            if "acc" in metrics:
-                print(f"  {task:20s}: {metrics['acc']:.4f}")
-            elif "acc_norm" in metrics:
-                print(f"  {task:20s}: {metrics['acc_norm']:.4f}")
-            elif "exact_match" in metrics:
-                print(f"  {task:20s}: {metrics['exact_match']:.4f}")
+            score = main_metric(metrics)
+            if score is not None:
+                print(f"  {task:20s}: {score:.4f}")
 
 # Export to CSV for easy comparison
 csv_path = results_dir / "summary.csv"
@@ -256,7 +261,7 @@ if all_results:
             for task in all_tasks:
                 metrics = all_results[model_name].get(task, {})
                 if isinstance(metrics, dict):
-                    score = metrics.get('acc') or metrics.get('acc_norm') or metrics.get('exact_match')
+                    score = main_metric(metrics)
                     row.append(f"{score:.4f}" if score is not None else "N/A")
                 else:
                     row.append("N/A")
