@@ -33,12 +33,14 @@ def _classify_module(name: str, module_type: str) -> str | None:
     """
     mt = module_type.lower()
     n = name.lower()
-    for kw in _ATTENTION_KEYWORDS:
-        if kw in mt or kw in n:
-            return "attention"
+    # Check linear first: GDN mixers are named "linear_attn", which also
+    # contains "attn".
     for kw in _LINEAR_KEYWORDS:
         if kw in mt or kw in n:
             return "linear"
+    for kw in _ATTENTION_KEYWORDS:
+        if kw in mt or kw in n:
+            return "attention"
     return None
 
 
@@ -92,11 +94,15 @@ def inspect_layer_types(model) -> dict:
                 continue  # skip the layer itself
             mt = type(module).__name__
             result = _classify_module(name, mt)
-            if result is not None:
+            # A linear mixer wins over an earlier attention-like match
+            # (e.g. OLMo Hybrid registers "post_attention_layernorm"
+            # before "linear_attn").
+            if result == "linear" or (result == "attention" and layer_type == "unknown"):
                 layer_type = result
                 matched_name = name
                 matched_type = mt
-                break
+                if result == "linear":
+                    break
         layer_info.append(
             {
                 "idx": idx,
